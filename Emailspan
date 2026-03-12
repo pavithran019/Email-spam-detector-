@@ -1,0 +1,214 @@
+import streamlit as st
+import re
+from datetime import datetime
+
+# ---------------- PAGE CONFIG ----------------
+st.set_page_config(
+    page_title="SpamGuard Pro",
+    page_icon="🚨",
+    layout="wide"
+)
+
+# ---------------- CUSTOM CSS ----------------
+st.markdown("""
+<style>
+.main-header {
+font-size: 3rem;
+color: #ff4b4b;
+font-weight: bold;
+}
+
+.metric-card {
+background: linear-gradient(135deg,#667eea,#764ba2);
+padding:1rem;
+border-radius:15px;
+color:white;
+}
+
+.stButton > button {
+border-radius:20px;
+height:50px;
+font-weight:bold;
+}
+
+</style>
+""", unsafe_allow_html=True)
+
+st.markdown('<h1 class="main-header">🚨 SpamGuard Pro - AI Email Protector</h1>', unsafe_allow_html=True)
+
+# ---------------- SIDEBAR ----------------
+with st.sidebar:
+    st.title("⚙️ Settings")
+    test_mode = st.checkbox("🧪 Enable Sample Testing", False)
+
+# ---------------- SAMPLE EMAILS ----------------
+if test_mode:
+
+    samples = {
+
+        # SPAM EMAILS
+        "🔥 Lottery Spam":
+        "Congratulations! You have won $5,000,000 in the global lottery. Claim now http://bit.ly/lotterywin",
+
+        "🔥 Free iPhone Scam":
+        "URGENT! FREE iPhone 15 giveaway! Click tinyurl.com/freeiphone to claim now!!!",
+
+        "🔥 Crypto Scam":
+        "Earn $10,000 daily with our crypto investment plan. Limited time offer!",
+
+        "🔥 Bank Phishing":
+        "Your bank account has been suspended. Verify immediately at http://bit.ly/bankverify",
+
+        "🔥 Gift Card Scam":
+        "You have been selected for a FREE Amazon gift card worth $500. Click now!",
+
+        "🔥 Job Scam":
+        "Work from home and earn $5000 weekly. No experience required. Apply now!",
+
+
+        # NORMAL EMAILS
+        "📧 Office Email":
+        "Hi team, please attend the meeting tomorrow at 10 AM regarding the project.",
+
+        "📧 College Email":
+        "Dear students, internal exam schedule will be shared tomorrow.",
+
+        "📧 Internship Email":
+        "Hello Pavin, your internship application has been received successfully.",
+
+        "📧 Family Message":
+        "Hi, just checking if you reached home safely. Call me later.",
+
+        "📧 Project Reminder":
+        "Please submit your mini project report before Friday.",
+
+
+        # SUSPICIOUS EMAILS
+        "⚠️ Reward Notification":
+        "You have a pending reward waiting. Visit short.link/reward to claim.",
+
+        "⚠️ Account Alert":
+        "Your account needs verification today to avoid suspension.",
+
+        "⚠️ Survey Reward":
+        "Complete this survey now and receive exciting rewards."
+    }
+
+    email_text = st.radio("Choose sample email:", list(samples.values()))
+
+else:
+
+    col1, col2 = st.columns([3,1])
+
+    with col1:
+        email_text = st.text_area(
+            "📧 Paste Email Here",
+            height=200,
+            placeholder="Paste suspicious email content..."
+        )
+
+    with col2:
+        if st.button("🎯 Generate Sample Spam", use_container_width=True):
+            email_text = "URGENT! FREE iPhone 15! Claim now at bit.ly/freeiphone"
+
+# ---------------- ANALYZE BUTTON ----------------
+if st.button("🚀 ANALYZE EMAIL", use_container_width=True) and email_text:
+
+    with st.spinner("🔍 AI scanning email..."):
+
+        text_lower = email_text.lower()
+
+        # ---------------- SPAM KEYWORDS ----------------
+        spam_keywords = [
+            'win','free','prize','urgent','click','guaranteed',
+            'limited time','claim','offer','million','$','earn',
+            'reward','gift','lottery','investment'
+        ]
+
+        keyword_hits = sum(1 for word in spam_keywords if word in text_lower)
+        keyword_score = min(keyword_hits * 0.15, 0.8)
+
+        # ---------------- URL DETECTION ----------------
+        urls = re.findall(
+            r'http[s]?://(?:[a-zA-Z]|[0-9]|[$-_@.&+]|[!*\\(\\),]|(?:%[0-9a-fA-F][0-9a-fA-F]))+',
+            email_text
+        )
+
+        short_urls = len(re.findall(r'(bit\.ly|tinyurl|t\.co|short\.link)', text_lower))
+        url_score = min(short_urls * 0.25, 0.6)
+
+        # ---------------- SPAM CHARACTERS ----------------
+        caps_ratio = sum(1 for c in email_text if c.isupper()) / max(len(email_text),1)
+        exclamations = email_text.count("!")
+
+        spam_chars = min((caps_ratio * 0.5) + (exclamations * 0.1), 0.4)
+
+        # ---------------- URGENCY WORDS ----------------
+        urgent_words = ['immediate','now','today only','act fast']
+
+        urgent_score = sum(1 for word in urgent_words if word in text_lower) * 0.1
+
+        # ---------------- TOTAL SPAM SCORE ----------------
+        total_spam_score = keyword_score + url_score + spam_chars + urgent_score
+
+        # IMPORTANT FIX
+        total_spam_score = max(0.0, min(total_spam_score, 1.0))
+
+        # ---------------- RESULTS ----------------
+        col1, col2, col3 = st.columns([1,2,1])
+
+        with col1:
+
+            if total_spam_score > 0.5:
+                st.error("🚨 DANGER - SPAM EMAIL")
+
+            elif total_spam_score > 0.25:
+                st.warning("⚠️ SUSPICIOUS EMAIL")
+
+            else:
+                st.success("✅ SAFE EMAIL")
+
+        with col2:
+
+            st.metric("Spam Risk Score", f"{total_spam_score:.0%}")
+            st.progress(total_spam_score)
+
+        with col3:
+
+            action = "🗑️ DELETE EMAIL" if total_spam_score > 0.5 else "👀 REVIEW EMAIL"
+            st.metric("Recommended Action", action)
+
+        # ---------------- BREAKDOWN ----------------
+        st.subheader("📊 Detection Breakdown")
+
+        colA, colB, colC = st.columns(3)
+
+        with colA:
+            st.metric("Spam Keywords", keyword_hits)
+            st.metric("URL Links", len(urls))
+
+        with colB:
+            st.metric("Caps Ratio", f"{caps_ratio:.2f}")
+            st.metric("Exclamation Marks", exclamations)
+
+        with colC:
+            st.metric("Keyword Score", f"{keyword_score:.2f}")
+            st.metric("URL Score", f"{url_score:.2f}")
+
+        # ---------------- EVIDENCE ----------------
+        st.subheader("🔍 Evidence Found")
+
+        evidence = []
+
+        for word in spam_keywords:
+            if word in text_lower:
+                evidence.append(f"❌ Spam keyword detected: **{word}**")
+
+        if urls:
+            evidence.append(f"🔗 Suspicious links detected: **{len(urls)}**")
+
+        if evidence:
+            for item in evidence[:6]:
+                st.error(item)
+        else:
+            st.success("✅ No suspicious patterns found")
